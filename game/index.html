@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember &amp; Tide — Elemental Card Duel</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --ember: #ff7a2f; --ember2: #ffb347; --tide: #22c3d6; --tide2: #7fe7f2;
+    --gale: #9be15d; --stone: #c9a86a; --ink: #eaf4ff; --dim: #9db8d6;
+    --panel: rgba(10, 26, 48, .82); --line: rgba(127, 231, 242, .35);
+  }
+  html, body { height: 100%; }
+  body {
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--ink);
+    background:
+      radial-gradient(900px 480px at 18% -10%, rgba(255,122,47,.34), transparent 60%),
+      radial-gradient(1000px 560px at 85% 112%, rgba(34,195,214,.36), transparent 62%),
+      radial-gradient(600px 300px at 50% 45%, rgba(38,80,140,.35), transparent 70%),
+      linear-gradient(180deg, #04101f 0%, #071a30 52%, #03101e 100%);
+    overflow: hidden; user-select: none;
+  }
+  .stars { position: fixed; inset: 0; pointer-events: none; opacity: .7;
+    background-image:
+      radial-gradient(1.5px 1.5px at 12% 22%, #fff, transparent),
+      radial-gradient(1px 1px at 32% 12%, #cfeaff, transparent),
+      radial-gradient(1.5px 1.5px at 58% 18%, #fff, transparent),
+      radial-gradient(1px 1px at 76% 30%, #ffe2c4, transparent),
+      radial-gradient(1.5px 1.5px at 90% 14%, #fff, transparent),
+      radial-gradient(1px 1px at 44% 34%, #cfeaff, transparent),
+      radial-gradient(1px 1px at 66% 8%, #fff, transparent),
+      radial-gradient(1.5px 1.5px at 24% 40%, #ffe2c4, transparent);
+  }
+  .waves { position: fixed; left: 0; right: 0; bottom: 0; height: 120px; pointer-events: none; opacity: .5;
+    background:
+      radial-gradient(220px 42px at 12% 88%, rgba(34,195,214,.5), transparent 70%),
+      radial-gradient(300px 52px at 46% 96%, rgba(34,195,214,.4), transparent 70%),
+      radial-gradient(240px 44px at 82% 90%, rgba(255,122,47,.35), transparent 70%);
+  }
+  #app { position: relative; height: 100vh; max-width: 1280px; margin: 0 auto; padding: 14px 22px; }
+  .screen { display: none; height: 100%; flex-direction: column; }
+  .screen.on { display: flex; }
+
+  /* ---------- title ---------- */
+  #title { align-items: center; justify-content: center; text-align: center; gap: 14px; }
+  .kicker { letter-spacing: .42em; font-size: 13px; color: var(--tide2); text-transform: uppercase; }
+  h1.logo { font-size: 92px; line-height: .95; font-weight: 900; letter-spacing: .01em;
+    background: linear-gradient(92deg, #ffd9a0 0%, var(--ember) 38%, #ff5e62 55%, var(--tide) 82%, var(--tide2) 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 6px 26px rgba(0,0,0,.55)); }
+  .tagline { font-size: 19px; color: var(--dim); max-width: 760px; }
+  .tagline b { color: var(--ink); }
+  .showcase { display: flex; gap: 16px; margin: 8px 0 2px; }
+  .btnrow { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; justify-content: center; }
+  button {
+    font: inherit; cursor: pointer; color: var(--ink); background: var(--panel);
+    border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 26px; font-size: 17px; font-weight: 700;
+    transition: transform .12s, box-shadow .12s, border-color .12s;
+  }
+  button:hover { transform: translateY(-2px); border-color: var(--tide2); box-shadow: 0 8px 24px rgba(34,195,214,.25); }
+  button.primary { background: linear-gradient(92deg, #ff7a2f, #ff5e62); border-color: #ffb347; color: #fff;
+    font-size: 22px; padding: 15px 46px; box-shadow: 0 10px 34px rgba(255,110,60,.45); }
+  button.primary:hover { box-shadow: 0 14px 40px rgba(255,110,60,.6); }
+  button.sel { border-color: var(--ember2); color: var(--ember2); box-shadow: inset 0 0 0 1px var(--ember2); }
+  .diff-label { color: var(--dim); font-size: 14px; letter-spacing: .18em; text-transform: uppercase; }
+  .keys { color: var(--dim); font-size: 13.5px; }
+  .keys b { color: var(--ink); background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.25);
+    border-radius: 5px; padding: 0 7px; font-weight: 700; }
+
+  /* ---------- cards ---------- */
+  .card {
+    width: 158px; height: 222px; border-radius: 16px; padding: 10px 11px; position: relative; flex: none;
+    display: flex; flex-direction: column; gap: 5px; text-align: left; color: #fff;
+    border: 2.5px solid; box-shadow: 0 12px 28px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.35);
+    transition: transform .16s, box-shadow .16s;
+  }
+  .card.ember { background: linear-gradient(165deg, #7a2c08, #c14e12 55%, #8a3408); border-color: var(--ember2); }
+  .card.tide  { background: linear-gradient(165deg, #063d52, #0b6d86 55%, #064a63); border-color: var(--tide2); }
+  .card.gale  { background: linear-gradient(165deg, #2c4d12, #4d7d22 55%, #35591a); border-color: #c6f29b; }
+  .card.stone { background: linear-gradient(165deg, #4a3a1e, #7d6335 55%, #57431f); border-color: #ecd3a0; }
+  .card .top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .cost { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 21px; font-weight: 900; color: #06283a;
+    background: radial-gradient(circle at 35% 30%, #d8fbff, var(--tide) 70%); border: 2px solid #eaffff;
+    box-shadow: 0 3px 10px rgba(0,0,0,.45); }
+  .elem { font-size: 11px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; opacity: .95; padding-top: 4px; }
+  .art { height: 64px; display: grid; place-items: center; border-radius: 10px;
+    background: radial-gradient(circle at 50% 62%, rgba(255,255,255,.28), rgba(0,0,0,.28) 72%); }
+  .art svg { width: 58px; height: 58px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.5)); }
+  .cname { font-size: 18.5px; font-weight: 900; line-height: 1.08; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+  .ctext { font-size: 14.5px; line-height: 1.28; color: #f4faff; }
+  .ctext b { font-size: 17px; }
+  .rare { margin-top: auto; font-size: 10.5px; letter-spacing: .3em; text-transform: uppercase; opacity: .85; }
+  .card.playable { cursor: pointer; }
+  .card.playable:hover { transform: translateY(-16px) scale(1.045); z-index: 5; }
+  .card.selected { transform: translateY(-22px) scale(1.06); z-index: 6;
+    box-shadow: 0 0 0 3px #fff, 0 18px 40px rgba(0,0,0,.6); }
+  .card.unaffordable { filter: grayscale(.55) brightness(.72); }
+  .card .keyhint { position: absolute; right: 8px; bottom: 6px; font-size: 11px; font-weight: 800;
+    background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.4); border-radius: 5px; padding: 0 6px; }
+  .card.back { background: linear-gradient(160deg, #0a2c4c, #123f68 55%, #0a2c4c); border-color: var(--line);
+    align-items: center; justify-content: center; }
+  .card.back .sigil { font-size: 44px; }
+  .card.back .backname { letter-spacing: .3em; font-size: 11px; color: var(--tide2); text-transform: uppercase; }
+
+  /* ---------- battle ---------- */
+  .hero { display: flex; align-items: center; gap: 18px; background: var(--panel);
+    border: 1.5px solid var(--line); border-radius: 16px; padding: 10px 18px; backdrop-filter: blur(4px); }
+  .avatar { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; font-size: 30px; flex: none;
+    background: radial-gradient(circle at 35% 30%, #ffe9c9, #ff9a4d 72%); border: 2.5px solid #ffd9a0; }
+  .avatar.you { background: radial-gradient(circle at 35% 30%, #d8fbff, #22c3d6 72%); border-color: var(--tide2); }
+  .hname { font-size: 21px; font-weight: 900; }
+  .hsub { font-size: 13px; color: var(--dim); }
+  .hpwrap { flex: 1; }
+  .hpbar { height: 22px; border-radius: 11px; background: rgba(255,255,255,.13); border: 1px solid rgba(255,255,255,.3);
+    overflow: hidden; position: relative; }
+  .hpfill { height: 100%; border-radius: 11px; transition: width .5s;
+    background: linear-gradient(90deg, #ff5e62, var(--ember) 55%, var(--ember2)); }
+  .hpfill.you { background: linear-gradient(90deg, #0b6d86, var(--tide) 55%, var(--tide2)); }
+  .hptext { font-size: 16px; font-weight: 900; margin-top: 3px; }
+  .hptext .shield { color: var(--tide2); }
+  .stance { text-align: center; min-width: 96px; }
+  .stance .sl { font-size: 10.5px; letter-spacing: .24em; color: var(--dim); text-transform: uppercase; }
+  .stance .sv { font-size: 17px; font-weight: 900; }
+  .energy { font-size: 20px; font-weight: 900; color: var(--tide2); white-space: nowrap; }
+  .energy .off { color: rgba(255,255,255,.28); }
+  #oppHand { display: flex; gap: 8px; justify-content: center; height: 92px; margin-top: 8px; }
+  #oppHand .card { width: 66px; height: 92px; border-radius: 9px; padding: 4px; }
+  #oppHand .sigil { font-size: 24px; }
+  #oppHand .backname { font-size: 7.5px; }
+  #mid { flex: 1; display: flex; gap: 16px; align-items: stretch; margin: 10px 0; min-height: 0; }
+  #arena { flex: 1; position: relative; border-radius: 18px; border: 1.5px dashed rgba(127,231,242,.4);
+    background: radial-gradient(420px 200px at 50% 50%, rgba(34,195,214,.14), transparent 70%),
+                radial-gradient(300px 160px at 50% 50%, rgba(255,122,47,.12), transparent 70%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; overflow: hidden; }
+  #turnBanner { font-size: 30px; font-weight: 900; letter-spacing: .04em; text-shadow: 0 4px 18px rgba(0,0,0,.6); }
+  #counterHint { font-size: 16.5px; color: var(--dim); }
+  #counterHint b { color: var(--ember2); }
+  .cycle { display: flex; gap: 10px; align-items: center; font-size: 15px; font-weight: 800; margin-top: 4px; }
+  .cycle .arr { color: var(--dim); }
+  #comboBanner { position: absolute; top: 16px; left: 50%; transform: translateX(-50%) rotate(-2deg);
+    font-size: 34px; font-weight: 900; color: #fff; letter-spacing: .03em; padding: 6px 26px; border-radius: 14px;
+    background: linear-gradient(92deg, #ff7a2f, #ff5e62); box-shadow: 0 12px 36px rgba(255,110,60,.55);
+    display: none; white-space: nowrap; }
+  #comboBanner.on { display: block; animation: pop .35s; }
+  @keyframes pop { from { transform: translateX(-50%) scale(.6) rotate(-6deg); } to { transform: translateX(-50%) scale(1) rotate(-2deg); } }
+  .floater { position: absolute; font-size: 46px; font-weight: 900; pointer-events: none;
+    text-shadow: 0 3px 0 rgba(0,0,0,.55), 0 8px 24px rgba(0,0,0,.6); animation: floatUp 1.5s forwards; z-index: 9; }
+  .floater.dmg { color: #ffd166; } .floater.heal { color: #8dff9a; } .floater.shield { color: var(--tide2); }
+  .floater.big { font-size: 72px; color: #ffdf6b; }
+  @keyframes floatUp { 0% { opacity: 0; transform: translateY(16px) scale(.7); }
+    18% { opacity: 1; transform: translateY(0) scale(1.12); }
+    30% { transform: translateY(-6px) scale(1); } 100% { opacity: 0; transform: translateY(-74px); } }
+  .floater.static { animation: none; opacity: 1; }
+  #log { width: 300px; background: var(--panel); border: 1.5px solid var(--line); border-radius: 16px;
+    padding: 12px 14px; display: flex; flex-direction: column; }
+  #log h3 { font-size: 12px; letter-spacing: .3em; color: var(--tide2); text-transform: uppercase; margin-bottom: 8px; }
+  #logLines { overflow-y: auto; font-size: 13px; line-height: 1.35; color: #d7e9fb; flex: 1; }
+  #logLines div { padding: 2.5px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+  #logLines .good { color: #8dff9a; } #logLines .bad { color: #ff9d9d; } #logLines .gold { color: #ffd166; font-weight: 800; }
+  #hand { display: flex; gap: 12px; justify-content: center; align-items: flex-end; min-height: 238px; padding-top: 8px; }
+  #controls { display: flex; gap: 12px; align-items: center; justify-content: center; padding: 6px 0 2px; }
+  #endTurn { background: linear-gradient(92deg, #0b6d86, var(--tide)); border-color: var(--tide2); color: #fff; font-size: 19px; padding: 13px 38px; }
+  #endTurn:disabled { filter: grayscale(.7) brightness(.7); cursor: default; transform: none; }
+  .shake { animation: shake .4s; }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
+
+  /* ---------- help & end ---------- */
+  .overlay { position: fixed; inset: 0; display: none; place-items: center; background: rgba(2,10,20,.72); z-index: 20; }
+  .overlay.on { display: grid; }
+  .sheet { width: 680px; max-width: 92vw; background: linear-gradient(170deg, #0a2440, #06182c);
+    border: 2px solid var(--line); border-radius: 20px; padding: 30px 38px; box-shadow: 0 30px 80px rgba(0,0,0,.7); }
+  .sheet h2 { font-size: 32px; margin-bottom: 14px; }
+  .sheet p, .sheet li { font-size: 16.5px; line-height: 1.55; color: #d7e9fb; }
+  .sheet ul { margin: 8px 0 14px 22px; }
+  #end { align-items: center; justify-content: center; text-align: center; gap: 16px; }
+  #endTitle { font-size: 104px; font-weight: 900; letter-spacing: .02em; line-height: 1; }
+  #endTitle.win { background: linear-gradient(92deg, #ffd9a0, var(--ember), #ff5e62);
+    -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 8px 30px rgba(255,110,60,.45)); }
+  #endTitle.lose { color: #7fa8cc; filter: drop-shadow(0 8px 30px rgba(34,195,214,.35)); }
+  #endSub { font-size: 21px; color: var(--dim); max-width: 720px; }
+  .stats { display: flex; gap: 16px; }
+  .stat { background: var(--panel); border: 1.5px solid var(--line); border-radius: 16px; padding: 16px 30px; min-width: 150px; }
+  .stat .v { font-size: 40px; font-weight: 900; }
+  .stat .l { font-size: 12px; letter-spacing: .26em; color: var(--dim); text-transform: uppercase; margin-top: 2px; }
+</style>
+</head>
+<body>
+<div class="stars"></div><div class="waves"></div>
+<div id="app">
+
+  <!-- TITLE -->
+  <section id="title" class="screen on">
+    <div class="kicker">An elemental card duel</div>
+    <h1 class="logo">EMBER<br>&amp; TIDE</h1>
+    <p class="tagline">Out-duel the <b>Lighthouse Keeper</b>. Chain two cards of one element for a
+      <b>combo</b>, strike the element your foe just played for <b>+2 counter damage</b> — first hero to 0 life loses.</p>
+    <div class="showcase" id="showcase"></div>
+    <div class="btnrow">
+      <button class="primary" id="startBtn">⚔ Start Duel</button>
+      <button id="helpBtn">How to Play</button>
+      <button id="muteBtn">🔊 Sound On</button>
+    </div>
+    <div class="btnrow">
+      <span class="diff-label">Keeper</span>
+      <button class="diff" data-d="easy">Calm</button>
+      <button class="diff sel" data-d="normal">Stormy</button>
+      <button class="diff" data-d="hard">Tempest</button>
+    </div>
+    <div class="keys"><b>1–7</b> select card &nbsp; <b>Enter</b> play &nbsp; <b>Space</b> end turn &nbsp; <b>M</b> mute &nbsp; mouse works too</div>
+  </section>
+
+  <!-- BATTLE -->
+  <section id="battle" class="screen">
+    <div class="hero" id="oppHero">
+      <div class="avatar">🗼</div>
+      <div><div class="hname">The Lighthouse Keeper</div><div class="hsub" id="oppSub">Keeper of the last light</div></div>
+      <div class="hpwrap">
+        <div class="hpbar"><div class="hpfill" id="oppHpFill" style="width:100%"></div></div>
+        <div class="hptext" id="oppHpText">❤ 30 / 30</div>
+      </div>
+      <div class="stance"><div class="sl">Last played</div><div class="sv" id="oppStance">—</div></div>
+      <div class="energy" id="oppEnergy"></div>
+    </div>
+    <div id="oppHand"></div>
+    <div id="mid">
+      <div id="arena">
+        <div id="comboBanner"></div>
+        <div id="turnBanner">Your turn</div>
+        <div id="counterHint"></div>
+        <div class="cycle">
+          <span style="color:var(--ember2)">🔥 Ember</span><span class="arr">counters ▸</span>
+          <span style="color:#c6f29b">🌪 Gale</span><span class="arr">▸</span>
+          <span style="color:#ecd3a0">⛰ Stone</span><span class="arr">▸</span>
+          <span style="color:var(--tide2)">🌊 Tide</span><span class="arr">▸</span>
+          <span style="color:var(--ember2)">🔥 Ember</span>
+        </div>
+      </div>
+      <aside id="log"><h3>Battle Log</h3><div id="logLines"></div></aside>
+    </div>
+    <div class="hero" id="youHero">
+      <div class="avatar you">🧭</div>
+      <div><div class="hname">You, the Tidecaller</div><div class="hsub" id="youSub">Deck 19 · Turn 1</div></div>
+      <div class="hpwrap">
+        <div class="hpbar"><div class="hpfill you" id="youHpFill" style="width:100%"></div></div>
+        <div class="hptext" id="youHpText">❤ 30 / 30</div>
+      </div>
+      <div class="stance"><div class="sl">Last played</div><div class="sv" id="youStance">—</div></div>
+      <div class="energy" id="youEnergy"></div>
+    </div>
+    <div id="hand"></div>
+    <div id="controls">
+      <button id="endTurn">End Turn ⏎</button>
+      <button id="battleMute">🔊</button>
+      <span class="keys"><b>1–7</b> select · <b>Enter</b> play selected · <b>Space</b> end turn</span>
+    </div>
+  </section>
+
+  <!-- END -->
+  <section id="end" class="screen">
+    <div class="kicker" id="endKicker">The duel is decided</div>
+    <div id="endTitle" class="win">VICTORY</div>
+    <p id="endSub"></p>
+    <div class="stats">
+      <div class="stat"><div class="v" id="stTurns">0</div><div class="l">Turns</div></div>
+      <div class="stat"><div class="v" id="stDmg">0</div><div class="l">Damage dealt</div></div>
+      <div class="stat"><div class="v" id="stCards">0</div><div class="l">Cards played</div></div>
+      <div class="stat"><div class="v" id="stTime">0:00</div><div class="l">Time</div></div>
+    </div>
+    <div class="btnrow">
+      <button class="primary" id="againBtn">↻ Duel Again</button>
+      <button id="menuBtn">Title Screen</button>
+    </div>
+  </section>
+</div>
+
+<div class="overlay" id="help">
+  <div class="sheet">
+    <h2>How to Play</h2>
+    <p>Both heroes start at <b>30 life</b>. Each turn your energy refills and its maximum grows by 1 (up to 6).
+       Play cards from your hand, then end your turn — the Keeper answers.</p>
+    <ul>
+      <li><b>🔥 Ember</b> — heavy burst damage. <b>🌊 Tide</b> — healing and card draw.</li>
+      <li><b>🌪 Gale</b> — cheap, fast strikes. <b>⛰ Stone</b> — shields that soak damage first.</li>
+      <li><b>Counter:</b> Ember counters Gale, Gale counters Stone, Stone counters Tide, Tide counters Ember.
+          A damaging card that counters the element your foe <i>last played</i> deals <b>+2 damage</b>.</li>
+      <li><b>Combo:</b> play two cards of the same element in one turn to trigger its bonus —
+          Ember +3 damage, Tide heal 4, Gale draw a card, Stone +5 shield.</li>
+      <li>Draw a card each turn. Hand limit 7. Empty deck? The discard pile reshuffles.</li>
+    </ul>
+    <p>Keys: <b>1–7</b> select, <b>Enter</b> play, <b>Space</b> end turn, <b>M</b> mute. Or just click.</p>
+    <div class="btnrow" style="margin-top:16px"><button class="primary" id="helpClose">Got it</button></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================= Ember & Tide — an original elemental card duel ================= */
+const $ = id => document.getElementById(id);
+const ELEMENTS = {
+  ember: { label: "Ember", icon: "🔥", color: "#ffb347", counters: "gale" },
+  gale:  { label: "Gale",  icon: "🌪", color: "#c6f29b", counters: "stone" },
+  stone: { label: "Stone", icon: "⛰", color: "#ecd3a0", counters: "tide" },
+  tide:  { label: "Tide",  icon: "🌊", color: "#7fe7f2", counters: "ember" },
+};
+const ART = {
+  ember: '<svg viewBox="0 0 64 64"><path d="M32 4c3 12 16 18 16 32a16 16 0 1 1-32 0c0-8 5-13 9-19 1 5 3 8 6 10-2-8 0-16 1-23z" fill="#ffb347"/><path d="M32 26c2 6 8 9 8 15a8 8 0 1 1-16 0c0-6 5-9 8-15z" fill="#ff7a2f"/></svg>',
+  tide:  '<svg viewBox="0 0 64 64"><path d="M32 4c8 14 18 24 18 36a18 18 0 1 1-36 0c0-12 10-22 18-36z" fill="#7fe7f2"/><path d="M20 44c6-5 18-5 24 0-3 6-8 9-12 9s-9-3-12-9z" fill="#22c3d6"/></svg>',
+  gale:  '<svg viewBox="0 0 64 64"><path d="M10 22h30a8 8 0 1 0-8-8" stroke="#c6f29b" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M6 36h40a8 8 0 1 1-8 8" stroke="#9be15d" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M14 50h22" stroke="#e6ffc9" stroke-width="6" stroke-linecap="round"/></svg>',
+  stone: '<svg viewBox="0 0 64 64"><path d="M6 54L26 16l10 16 8-10 14 32z" fill="#c9a86a"/><path d="M26 16l6 10-7 3-4-6z" fill="#fff3d9"/><path d="M44 22l5 7-6 2-3-5z" fill="#fff3d9"/></svg>',
+};
+/* dmg / heal / shield / draw / energy */
+const POOL = [
+  { name: "Spark Jab",      el: "ember", cost: 1, dmg: 3,  rare: "Common" },
+  { name: "Flame Lance",    el: "ember", cost: 2, dmg: 5,  rare: "Common" },
+  { name: "Cinder Phoenix", el: "ember", cost: 3, dmg: 6,  draw: 1, rare: "Rare" },
+  { name: "Inferno Heart",  el: "ember", cost: 4, dmg: 9,  rare: "Epic" },
+  { name: "Ember Dart",     el: "ember", cost: 0, dmg: 1,  rare: "Common" },
+  { name: "Kindled Wrath",  el: "ember", cost: 5, dmg: 12, rare: "Legendary" },
+  { name: "Healing Rain",   el: "tide",  cost: 2, heal: 6, rare: "Common" },
+  { name: "Riptide",        el: "tide",  cost: 2, dmg: 4,  draw: 1, rare: "Common" },
+  { name: "Deep Current",   el: "tide",  cost: 1, draw: 2, rare: "Rare" },
+  { name: "Tidal Aegis",    el: "tide",  cost: 3, shield: 7, heal: 3, rare: "Rare" },
+  { name: "Moonlit Surge",  el: "tide",  cost: 4, dmg: 7,  heal: 4, rare: "Epic" },
+  { name: "Swift Gust",     el: "gale",  cost: 1, dmg: 2,  draw: 1, rare: "Common" },
+  { name: "Zephyr Blades",  el: "gale",  cost: 2, dmg: 4,  rare: "Common" },
+  { name: "Tailwind",       el: "gale",  cost: 1, energy: 2, rare: "Rare" },
+  { name: "Cyclone",        el: "gale",  cost: 3, dmg: 6,  rare: "Rare" },
+  { name: "Skyfall Tempest",el: "gale",  cost: 5, dmg: 10, draw: 1, rare: "Legendary" },
+  { name: "Granite Guard",  el: "stone", cost: 1, shield: 5, rare: "Common" },
+  { name: "Boulder Slam",   el: "stone", cost: 3, dmg: 7,  rare: "Common" },
+  { name: "Mountain Heart", el: "stone", cost: 2, shield: 4, heal: 2, rare: "Rare" },
+  { name: "Quake",          el: "stone", cost: 5, dmg: 11, rare: "Epic" },
+  { name: "Pebble Toss",    el: "stone", cost: 1, dmg: 2,  shield: 2, rare: "Common" },
+];
+const COMBO = {
+  ember: { text: "🔥 EMBER COMBO +3 damage!", dmg: 3 },
+  tide:  { text: "🌊 TIDE COMBO heal 4!", heal: 4 },
+  gale:  { text: "🌪 GALE COMBO draw a card!", draw: 1 },
+  stone: { text: "⛰ STONE COMBO +5 shield!", shield: 5 },
+};
+
+/* seeded RNG so screenshot states and replays are reproducible */
+let seed = 1;
+function rng() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function buildDeck() {
+  const deck = [];
+  for (const c of POOL) { deck.push({ ...c }); if (c.rare === "Common") deck.push({ ...c }); }
+  return shuffle(deck);
+}
+
+/* ---------------- sound (WebAudio, synthesized, no files) ---------------- */
+let audio = null, muted = false;
+function beep(freq, dur, type, gain, slideTo) {
+  if (muted) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+    o.type = type || "sine"; o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(gain || .12, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dur);
+  } catch (e) { /* audio unavailable: play silently */ }
+}
+const sfx = {
+  play: () => beep(520, .14, "triangle", .1, 880),
+  hit:  () => beep(180, .22, "sawtooth", .14, 70),
+  heal: () => { beep(660, .16, "sine", .1); setTimeout(() => beep(990, .2, "sine", .1), 90); },
+  shield: () => beep(340, .18, "square", .06, 520),
+  combo: () => { beep(784, .14, "triangle", .13); setTimeout(() => beep(1047, .22, "triangle", .13), 110); },
+  win: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, .3, "triangle", .13), i * 150)),
+  lose: () => [392, 330, 262].forEach((f, i) => setTimeout(() => beep(f, .34, "sine", .12), i * 190)),
+};
+
+/* ---------------- game state ---------------- */
+let difficulty = "normal";
+let G = null;
+function newHero() { return { hp: 30, maxHp: 30, shield: 0, energy: 0, maxEnergy: 0, hand: [], deck: [], discard: [], stance: null }; }
+function newGame() {
+  G = { you: newHero(), opp: newHero(), turn: 0, phase: "you", selected: -1,
+        playedThisTurn: {}, stats: { dmg: 0, cards: 0 }, startedAt: Date.now(), over: false };
+  G.you.deck = buildDeck(); G.opp.deck = buildDeck();
+  draw(G.you, 5); draw(G.opp, 5);
+  startTurn("you");
+}
+function draw(h, n) {
+  for (let i = 0; i < n; i++) {
+    if (!h.deck.length) { h.deck = shuffle(h.discard); h.discard = []; }
+    if (h.deck.length && h.hand.length < 7) h.hand.push(h.deck.pop());
+  }
+}
+function startTurn(who) {
+  const h = G[who];
+  if (who === "you") G.turn++;
+  h.maxEnergy = Math.min(6, h.maxEnergy + 1);
+  h.energy = h.maxEnergy;
+  G.playedThisTurn = {};
+  if (G.turn > 1 || who === "opp") draw(h, 1);
+  G.phase = who; G.selected = -1;
+}
+function log(msg, cls) {
+  const d = document.createElement("div"); if (cls) d.className = cls; d.innerHTML = msg;
+  const box = $("logLines"); box.appendChild(d); box.scrollTop = box.scrollHeight;
+}
+function floater(text, cls, xPct, staticMode, topPct) {
+  const f = document.createElement("div");
+  f.className = "floater " + cls + (staticMode ? " static" : "");
+  f.textContent = text;
+  f.style.left = (xPct || 46) + "%"; f.style.top = (topPct || 38) + "%";
+  $("arena").appendChild(f);
+  if (!staticMode) setTimeout(() => f.remove(), 1550);
+}
+function banner(text) {
+  const b = $("comboBanner"); b.textContent = text; b.classList.remove("on");
+  void b.offsetWidth; b.classList.add("on");
+  setTimeout(() => b.classList.remove("on"), 1900);
+}
+
+/* ---------------- card rendering ---------------- */
+function cardText(c) {
+  const parts = [];
+  if (c.dmg) parts.push(`Deal <b>${c.dmg}</b> damage`);
+  if (c.heal) parts.push(`Restore <b>${c.heal}</b> life`);
+  if (c.shield) parts.push(`Gain <b>${c.shield}</b> shield`);
+  if (c.draw) parts.push(`Draw <b>${c.draw}</b> card${c.draw > 1 ? "s" : ""}`);
+  if (c.energy) parts.push(`Gain <b>${c.energy}</b> energy`);
+  return parts.join(". ") + ".";
+}
+function cardEl(c, opts) {
+  opts = opts || {};
+  const d = document.createElement("div");
+  d.className = "card " + c.el + (opts.cls ? " " + opts.cls : "");
+  d.innerHTML =
+    `<div class="top"><div class="cost">${c.cost}</div><div class="elem">${ELEMENTS[c.el].icon} ${ELEMENTS[c.el].label}</div></div>` +
+    `<div class="art">${ART[c.el]}</div>` +
+    `<div class="cname">${c.name}</div><div class="ctext">${cardText(c)}</div>` +
+    `<div class="rare">✦ ${c.rare}</div>` +
+    (opts.key ? `<div class="keyhint">${opts.key}</div>` : "");
+  return d;
+}
+function energyPips(h) {
+  let s = "";
+  for (let i = 0; i < h.maxEnergy; i++) s += i < h.energy ? "◆" : '<span class="off">◆</span>';
+  return s + ` <span style="font-size:14px;color:var(--dim)">${h.energy}/${h.maxEnergy}</span>`;
+}
+function render() {
+  const y = G.you, o = G.opp;
+  $("oppHpFill").style.width = Math.max(0, o.hp / o.maxHp * 100) + "%";
+  $("youHpFill").style.width = Math.max(0, y.hp / y.maxHp * 100) + "%";
+  $("oppHpText").innerHTML = `❤ ${Math.max(0, o.hp)} / ${o.maxHp}` + (o.shield ? ` &nbsp;<span class="shield">🛡 ${o.shield} shield</span>` : "");
+  $("youHpText").innerHTML = `❤ ${Math.max(0, y.hp)} / ${y.maxHp}` + (y.shield ? ` &nbsp;<span class="shield">🛡 ${y.shield} shield</span>` : "");
+  $("oppStance").innerHTML = o.stance ? `<span style="color:${ELEMENTS[o.stance].color}">${ELEMENTS[o.stance].icon} ${ELEMENTS[o.stance].label}</span>` : "—";
+  $("youStance").innerHTML = y.stance ? `<span style="color:${ELEMENTS[y.stance].color}">${ELEMENTS[y.stance].icon} ${ELEMENTS[y.stance].label}</span>` : "—";
+  $("oppEnergy").innerHTML = energyPips(o);
+  $("youEnergy").innerHTML = energyPips(y);
+  $("oppSub").textContent = `Deck ${o.deck.length} · Hand ${o.hand.length}`;
+  $("youSub").textContent = `Deck ${y.deck.length} · Turn ${G.turn}`;
+  $("oppHand").innerHTML = "";
+  o.hand.forEach(() => {
+    const b = document.createElement("div");
+    b.className = "card back";
+    b.innerHTML = '<div class="sigil">🗼</div><div class="backname">Ember · Tide</div>';
+    $("oppHand").appendChild(b);
+  });
+  const hand = $("hand"); hand.innerHTML = "";
+  y.hand.forEach((c, i) => {
+    const afford = c.cost <= y.energy && G.phase === "you" && !G.over;
+    const el = cardEl(c, { key: i + 1, cls: (afford ? "playable" : "unaffordable") + (G.selected === i ? " selected" : "") });
+    el.title = afford ? "Click to play" : "Not enough energy";
+    el.onclick = () => { if (G.phase !== "you" || G.over) return;
+      if (G.selected === i) playCard("you", i); else { G.selected = i; render(); } };
+    hand.appendChild(el);
+  });
+  $("turnBanner").textContent = G.over ? "The duel is decided" : G.phase === "you" ? "⚔ Your turn" : "🗼 The Keeper moves…";
+  const counterEl = o.stance ? Object.keys(ELEMENTS).find(k => ELEMENTS[k].counters === o.stance) : null;
+  $("counterHint").innerHTML = o.stance
+    ? `Keeper last played <b>${ELEMENTS[o.stance].icon} ${ELEMENTS[o.stance].label}</b> — strike with <b>${ELEMENTS[counterEl].icon} ${ELEMENTS[counterEl].label}</b> for +2 counter damage`
+    : "Play two cards of one element in a turn to trigger its combo";
+  $("endTurn").disabled = G.phase !== "you" || G.over;
+}
+
+/* ---------------- combat ---------------- */
+function dealDamage(target, amount, who) {
+  const h = G[target];
+  const soaked = Math.min(h.shield, amount);
+  h.shield -= soaked;
+  const through = amount - soaked;
+  h.hp -= through;
+  if (who === "you") G.stats.dmg += amount;
+  return { soaked, through };
+}
+function playCard(who, idx, shotMode) {
+  const me = G[who], foeKey = who === "you" ? "opp" : "you", foe = G[foeKey];
+  const c = me.hand[idx];
+  if (!c || c.cost > me.energy || G.over) return false;
+  me.hand.splice(idx, 1); me.discard.push(c);
+  me.energy -= c.cost;
+  if (who === "you") G.stats.cards++;
+  sfx.play();
+  const name = who === "you" ? "You play" : "Keeper plays";
+  log(`${name} <b>${ELEMENTS[c.el].icon} ${c.name}</b> (${c.cost}◆)`, who === "you" ? "good" : "bad");
+  if (c.dmg) {
+    let dmg = c.dmg, countered = false;
+    if (foe.stance && ELEMENTS[c.el].counters === foe.stance) { dmg += 2; countered = true; }
+    const r = dealDamage(foeKey, dmg, who);
+    sfx.hit();
+    floater("-" + dmg + (countered ? " COUNTER!" : ""), "dmg" + (dmg >= 9 ? " big" : ""), who === "you" ? 52 : 34, shotMode);
+    $(foeKey === "opp" ? "oppHero" : "youHero").classList.remove("shake");
+    void $(foeKey === "opp" ? "oppHero" : "youHero").offsetWidth;
+    $(foeKey === "opp" ? "oppHero" : "youHero").classList.add("shake");
+    log(`&nbsp;&nbsp;→ ${dmg} damage${countered ? " (counter +2!)" : ""}${r.soaked ? `, ${r.soaked} soaked by shield` : ""}`, countered ? "gold" : "");
+  }
+  if (c.heal) { me.hp = Math.min(me.maxHp, me.hp + c.heal); sfx.heal(); floater("+" + c.heal + " ❤", "heal", who === "you" ? 30 : 62, shotMode); }
+  if (c.shield) { me.shield += c.shield; sfx.shield(); floater("🛡 +" + c.shield, "shield", who === "you" ? 30 : 62, shotMode); }
+  if (c.draw) draw(me, c.draw);
+  if (c.energy) me.energy += c.energy;
+  me.stance = c.el;
+  G.playedThisTurn[c.el] = (G.playedThisTurn[c.el] || 0) + 1;
+  if (G.playedThisTurn[c.el] === 2) {
+    const combo = COMBO[c.el];
+    banner(combo.text); sfx.combo();
+    log(`<b>${combo.text}</b>`, "gold");
+    if (combo.dmg) { dealDamage(foeKey, combo.dmg, who); floater("-" + combo.dmg, "dmg big", 48, shotMode); }
+    if (combo.heal) me.hp = Math.min(me.maxHp, me.hp + combo.heal);
+    if (combo.shield) me.shield += combo.shield;
+    if (combo.draw) draw(me, combo.draw);
+  }
+  G.selected = -1;
+  render();
+  checkEnd();
+  return true;
+}
+function checkEnd() {
+  if (G.over) return;
+  if (G.opp.hp <= 0) endGame(true);
+  else if (G.you.hp <= 0) endGame(false);
+}
+function endGame(won) {
+  G.over = true;
+  const secs = Math.round((Date.now() - G.startedAt) / 1000);
+  $("endTitle").textContent = won ? "VICTORY" : "DEFEAT";
+  $("endTitle").className = won ? "win" : "lose";
+  $("endSub").textContent = won
+    ? "The lighthouse dims, then flares gold. The Keeper bows: “The tide chose well tonight, Tidecaller.”"
+    : "The light gutters out over dark water. The Keeper relights the lamp: “Come back when the tide turns.”";
+  $("stTurns").textContent = G.turn;
+  $("stDmg").textContent = G.stats.dmg;
+  $("stCards").textContent = G.stats.cards;
+  $("stTime").textContent = Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0");
+  if (won) sfx.win(); else sfx.lose();
+  setTimeout(() => show("end"), 1100);
+}
+
+/* ---------------- Keeper AI ---------------- */
+function aiScore(c) {
+  const me = G.opp, foe = G.you;
+  let s = (c.dmg || 0) * 2 + (c.heal || 0) * (me.hp < 16 ? 1.6 : .7) + (c.shield || 0) * 1.1
+        + (c.draw || 0) * 2.2 + (c.energy || 0) * 2 - c.cost * .4;
+  if (c.dmg && foe.stance && ELEMENTS[c.el].counters === foe.stance) s += 4;
+  if (c.dmg && c.dmg + (foe.stance && ELEMENTS[c.el].counters === foe.stance ? 2 : 0) >= foe.hp + foe.shield) s += 100;
+  if (G.playedThisTurn[c.el] === 1) s += 5;
+  if (difficulty === "easy") s += rng() * 9;
+  if (difficulty === "hard") s *= 1.15;
+  return s;
+}
+function aiTurn() {
+  if (G.over) return;
+  const step = () => {
+    if (G.over) return;
+    const playable = G.opp.hand.map((c, i) => ({ c, i })).filter(x => x.c.cost <= G.opp.energy);
+    if (!playable.length || (difficulty === "easy" && rng() < .25)) { finishAiTurn(); return; }
+    playable.sort((a, b) => aiScore(b.c) - aiScore(a.c));
+    playCard("opp", playable[0].i);
+    if (!G.over) setTimeout(step, 850);
+  };
+  setTimeout(step, 700);
+}
+function finishAiTurn() {
+  if (G.over) return;
+  log("— Your turn —", "gold");
+  startTurn("you");
+  render();
+}
+function endTurn() {
+  if (G.phase !== "you" || G.over) return;
+  log("— Keeper's turn —", "bad");
+  startTurn("opp");
+  render();
+  aiTurn();
+}
+
+/* ---------------- screens & input ---------------- */
+function show(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id));
+}
+function startDuel() {
+  seed = (Date.now() % 2147483646) + 1;
+  $("logLines").innerHTML = "";
+  newGame();
+  show("battle");
+  log("The Keeper raises the lamp. <b>Your move, Tidecaller.</b>", "gold");
+  render();
+}
+document.querySelectorAll(".diff").forEach(b => b.onclick = () => {
+  difficulty = b.dataset.d;
+  document.querySelectorAll(".diff").forEach(x => x.classList.toggle("sel", x === b));
+});
+$("startBtn").onclick = startDuel;
+$("againBtn").onclick = startDuel;
+$("menuBtn").onclick = () => show("title");
+$("helpBtn").onclick = () => $("help").classList.add("on");
+$("helpClose").onclick = () => $("help").classList.remove("on");
+$("help").onclick = e => { if (e.target === $("help")) $("help").classList.remove("on"); };
+$("endTurn").onclick = endTurn;
+function toggleMute() {
+  muted = !muted;
+  $("muteBtn").textContent = muted ? "🔇 Sound Off" : "🔊 Sound On";
+  $("battleMute").textContent = muted ? "🔇" : "🔊";
+}
+$("muteBtn").onclick = toggleMute;
+$("battleMute").onclick = toggleMute;
+document.addEventListener("keydown", e => {
+  if ($("help").classList.contains("on")) { if (e.key === "Escape" || e.key === "Enter") $("help").classList.remove("on"); return; }
+  if (e.key === "m" || e.key === "M") { toggleMute(); return; }
+  if (!$("battle").classList.contains("on") || !G || G.phase !== "you" || G.over) {
+    if (e.key === "Enter" && $("title").classList.contains("on")) startDuel();
+    return;
+  }
+  const n = parseInt(e.key, 10);
+  if (n >= 1 && n <= G.you.hand.length) { G.selected = n - 1; render(); }
+  else if (e.key === "Enter" && G.selected >= 0) playCard("you", G.selected);
+  else if (e.key === " ") { e.preventDefault(); endTurn(); }
+});
+
+/* title showcase: one signature card per element */
+["Inferno Heart", "Moonlit Surge", "Skyfall Tempest", "Quake"].forEach(name => {
+  const c = POOL.find(x => x.name === name);
+  const el = cardEl(c); el.style.transform = "rotate(" + (rng() * 6 - 3) + "deg)";
+  $("showcase").appendChild(el);
+});
+
+/* ---------------- screenshot states (?shot=title|play|combo|win&seed=N) ---------------- */
+(function shotMode() {
+  const q = new URLSearchParams(location.search);
+  const shot = q.get("shot");
+  if (!shot) return;
+  seed = parseInt(q.get("seed") || "7", 10) || 7;
+  if (shot === "title") { show("title"); return; }
+  $("logLines").innerHTML = "";
+  newGame();
+  show("battle");
+  const pick = names => names.map(n => ({ ...POOL.find(c => c.name === n) }));
+  if (shot === "play") {
+    G.turn = 5;
+    G.you.hp = 22; G.you.shield = 4; G.you.maxEnergy = 5; G.you.energy = 3; G.you.stance = "tide";
+    G.opp.hp = 17; G.opp.shield = 0; G.opp.maxEnergy = 5; G.opp.energy = 1; G.opp.stance = "gale";
+    G.you.hand = pick(["Flame Lance", "Healing Rain", "Cyclone", "Granite Guard", "Inferno Heart"]);
+    G.opp.hand = pick(["Zephyr Blades", "Boulder Slam", "Riptide", "Swift Gust"]);
+    G.selected = 0;
+    log("You play <b>🌊 Riptide</b> (2◆) → 4 damage", "good");
+    log("— Your turn —", "gold");
+    render();
+  } else if (shot === "combo") {
+    G.turn = 6;
+    G.you.hp = 19; G.you.maxEnergy = 6; G.you.energy = 1; G.you.stance = "ember";
+    G.opp.hp = 14; G.opp.maxEnergy = 6; G.opp.energy = 0; G.opp.stance = "gale";
+    G.you.hand = pick(["Healing Rain", "Cyclone", "Granite Guard"]);
+    G.opp.hand = pick(["Boulder Slam", "Riptide", "Swift Gust"]);
+    log("You play <b>🔥 Inferno Heart</b> (4◆)", "good");
+    log("&nbsp;&nbsp;→ 11 damage (counter +2!)", "gold");
+    log("<b>🔥 EMBER COMBO +3 damage!</b>", "gold");
+    render();
+    const b = $("comboBanner");
+    b.textContent = "🔥 EMBER COMBO +3 damage!";
+    b.classList.add("on");
+    floater("-11 COUNTER!", "dmg big", 24, true, 56);
+    floater("-3", "dmg", 76, true, 30);
+  } else if (shot === "win") {
+    G.turn = 8; G.stats = { dmg: 41, cards: 14 }; G.startedAt = Date.now() - 204000;
+    G.opp.hp = 0; G.you.hp = 16;
+    endGame(true);
+    show("end");
+  }
+})();
+</script>
+</body>
+</html>
